@@ -22,7 +22,7 @@ class GameView(View):
         super().__init__(timeout=None)
         self.game_id = game_id
         self.bot = bot
-        
+
         self.add_item(PlayerJoinButton(game_id))
         self.add_item(SponsorJoinButton(game_id))
         self.add_item(LeaveButton(game_id))
@@ -35,7 +35,7 @@ class GameView(View):
         try:
             channel = self.bot.get_channel(self.game_id)
             message = await channel.fetch_message(game.message_id)
-            
+
             # Fetch all users to ensure they're cached
             users_to_cache = set()
             for slot_data in game.slots.values():
@@ -43,36 +43,36 @@ class GameView(View):
                     users_to_cache.add(int(slot_data['player']))
                 if slot_data['sponsor']:
                     users_to_cache.add(int(slot_data['sponsor']))
-            
+
             # Cache users
             for user_id in users_to_cache:
                 try:
                     await self.bot.fetch_user(user_id)
                 except:
                     pass  # User might not exist anymore
-            
+
             embed = discord.Embed(title=f"Game Lobby: {game.game_name}", color=0x00ff00)
             embed.add_field(name="Host", value=f"{game.hostname} (<@{game.host_id}>)", inline=False)
-            
+
             slots = []
             slot_text = ""
             for num, data in game.slots.items():
                 player = f"<@{data['player']}>" if data['player'] else "Empty"
                 slot_info = f"Slot {num}: {player}"
-                
+
                 # Add sponsor information if there is a sponsor
                 if data['sponsor']:
                     slot_info += f"\n   Sponsor: <@{data['sponsor']}>"
-                
+
                 if len(slot_text) + len(slot_info) > 1024:
                     embed.add_field(name="Slots", value=slot_text, inline=False)
                     slot_text = slot_info
                 else:
                     slot_text += "\n" + slot_info if slot_text else slot_info
-            
+
             if slot_text:
                 embed.add_field(name="Slots", value=slot_text, inline=False)
-            
+
             await message.edit(embed=embed)
         except Exception as e:
             print(f"Error updating embed: {e}")
@@ -86,29 +86,29 @@ class PlayerJoinButton(Button):
     async def callback(self, interaction: discord.Interaction):
         game = games[self.game_id]
         user_id = str(interaction.user.id)
-        
+
         if any(slot["player"] == user_id or slot["sponsor"] == user_id for slot in game.slots.values()):
             await interaction.response.send_message("You're already in a slot!", ephemeral=True)
             return
-            
+
         available_slots = [
             SelectOption(label=f"Slot {i}", value=str(i))
             for i in range(1, game.max_slots + 1)
             if not game.slots[str(i)]["player"]
         ]
-        
+
         if not available_slots:
             await interaction.response.send_message("All player slots are full!", ephemeral=True)
             return
-        
+
         # Split into pages of 20 slots each
         pages = [available_slots[i:i+20] for i in range(0, len(available_slots), 20)]
-        
+
         # Create a new message with the first page - ADD USER MENTION
         view = SimplePaginationView(self.game_id, pages, 0, self.view)
         await interaction.response.send_message(
-            f"# 🎮 {interaction.user.mention}\n## Choose your player slot:", 
-            view=view, 
+            f"# 🎮 {interaction.user.mention}\n## Choose your player slot:",
+            view=view,
             ephemeral=True
         )
         # await interaction.response.send_message(f"{interaction.user.mention} Choose a player slot here:", view=view, ephemeral=True)
@@ -120,36 +120,36 @@ class SimplePaginationView(View):
         self.pages = pages
         self.current_page = current_page
         self.main_view = main_view
-        
+
         # Add the select menu for the current page
         self.add_item(PlayerSlotSelect(game_id, pages[current_page], main_view))
-        
+
         # Add navigation buttons if needed
         if len(pages) > 1:
             if current_page > 0:
                 prev_button = Button(
-                    label="Previous", 
-                    style=discord.ButtonStyle.secondary, 
+                    label="Previous",
+                    style=discord.ButtonStyle.secondary,
                     custom_id=f"prev_{game_id}_{current_page}"
                 )
                 prev_button.callback = self.prev_button_callback
                 self.add_item(prev_button)
-                
+
             if current_page < len(pages) - 1:
                 next_button = Button(
-                    label="Next", 
-                    style=discord.ButtonStyle.secondary, 
+                    label="Next",
+                    style=discord.ButtonStyle.secondary,
                     custom_id=f"next_{game_id}_{current_page}"
                 )
                 next_button.callback = self.next_button_callback
                 self.add_item(next_button)
-        
+
         # Add page indicator
         page_indicator = f"Page {current_page + 1}/{len(pages)}"
         self.add_item(Button(
-            label=page_indicator, 
-            style=discord.ButtonStyle.gray, 
-            disabled=True, 
+            label=page_indicator,
+            style=discord.ButtonStyle.gray,
+            disabled=True,
             custom_id=f"page_indicator_{game_id}_{current_page}"
         ))
 
@@ -157,7 +157,7 @@ class SimplePaginationView(View):
         if self.current_page > 0:
             new_view = SimplePaginationView(self.game_id, self.pages, self.current_page - 1, self.main_view)
             await interaction.response.edit_message(view=new_view)
-    
+
     async def next_button_callback(self, interaction: discord.Interaction):
         if self.current_page < len(self.pages) - 1:
             new_view = SimplePaginationView(self.game_id, self.pages, self.current_page + 1, self.main_view)
@@ -173,11 +173,11 @@ class PlayerSlotSelect(Select):
         game = games[self.game_id]
         slot_num = self.values[0]
         user_id = str(interaction.user.id)
-        
+
         if any(slot["player"] == user_id or slot["sponsor"] == user_id for slot in game.slots.values()):
             await interaction.response.send_message("You're already in a slot! Leave your current slot first.", ephemeral=True)
             return
-        
+
         if game.slots[slot_num]["player"]:
             await interaction.response.send_message("Slot already taken!", ephemeral=True)
         else:
@@ -196,21 +196,21 @@ class SponsorJoinButton(Button):
     async def callback(self, interaction: discord.Interaction):
         game = games[self.game_id]
         user_id = str(interaction.user.id)
-        
+
         if any(slot["sponsor"] == user_id for slot in game.slots.values()):
             await interaction.response.send_message("You're already sponsoring a slot!", ephemeral=True)
             return
-            
+
         available_slots = [
             SelectOption(label=f"Slot {i}", value=str(i))
             for i in range(1, game.max_slots + 1)
             if game.slots[str(i)]["player"] and not game.slots[str(i)]["sponsor"]
         ]
-        
+
         if not available_slots:
             await interaction.response.send_message("No available slots to sponsor!", ephemeral=True)
             return
-            
+
         view = SponsorSlotView(self.game_id, available_slots, self.view)
         await interaction.response.send_message("Choose a slot to sponsor:", view=view, ephemeral=True)
 
@@ -229,7 +229,7 @@ class SponsorSlotSelect(Select):
         game = games[self.game_id]
         slot_num = self.values[0]
         user_id = str(interaction.user.id)
-        
+
         if game.slots[slot_num]["sponsor"]:
             await interaction.response.send_message("Slot already sponsored!", ephemeral=True)
         else:
@@ -246,19 +246,19 @@ class LeaveButton(Button):
         game = games[self.game_id]
         user_id = str(interaction.user.id)
         removed = False
-        
+
         for slot in game.slots.values():
             if slot["player"] == user_id or slot["sponsor"] == user_id:
                 slot["player"] = None if slot["player"] == user_id else slot["player"]
                 slot["sponsor"] = None if slot["sponsor"] == user_id else slot["sponsor"]
                 removed = True
-        
+
         await interaction.response.send_message(
             "Left your slot!" if removed else "You weren't in any slot!",
             ephemeral=True
         )
         await self.view.update_embed()
-        
+
         if removed:
             # Only remove role if one was specified and user was removed
             if game.role_name:
@@ -270,7 +270,7 @@ class LeaveButton(Button):
 class GameManager(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        
+
     @commands.Cog.listener()
     async def on_ready(self):
         # Re-register views for active games
@@ -299,7 +299,7 @@ class GameManager(commands.Cog):
         args_list = args.split()
         role_name = None
         game_name_parts = []
-        
+
         i = 0
         while i < len(args_list):
             if args_list[i] == "-role" and i + 1 < len(args_list):
@@ -329,54 +329,54 @@ class GameManager(commands.Cog):
         # Get the game from the current channel or by name
         game_id = ctx.channel.id
         game = games.get(game_id)
-        
+
         if not game:
             if not game_name:
                 return await ctx.send("No active game in this channel. Please specify a game name.")
-            
+
             # Try to find the game by name in any channel
             for gid, g in games.items():
                 if g.game_name.lower() == game_name.lower():
                     game = g
                     game_id = gid
                     break
-            
+
             if not game:
                 return await ctx.send(f"No game found with name '{game_name}'")
-        
+
         # Custom permission check: Admin OR Host
         is_admin = ctx.author.guild_permissions.administrator
         is_host = str(ctx.author.id) == str(game.host_id)
-        
+
         if not (is_admin or is_host):
             return await ctx.send("You must be an administrator or the game host to use this command.")
-        
+
         # Check if slot number is valid
         if not 1 <= slot_num <= game.max_slots:
             return await ctx.send(f"Invalid slot number. Please choose between 1 and {game.max_slots}")
-        
+
         # Check if slot is already taken
         slot_key = str(slot_num)
         if game.slots[slot_key]["player"]:
             return await ctx.send(f"Slot {slot_num} is already taken by <@{game.slots[slot_key]['player']}>")
-        
+
         # Add player to slot
         user_id = str(player.id)
-        
+
         # Check if player is already in another slot
         for slot in game.slots.values():
             if slot["player"] == user_id:
                 return await ctx.send(f"{player.mention} is already in another slot. Please remove them first.")
-        
+
         game.slots[slot_key]["player"] = user_id
-        
+
         # Update the game embed
         channel = self.bot.get_channel(game_id)
         if channel:
             message = await channel.fetch_message(game.message_id)
             view = GameView(game_id, self.bot)
             await view.update_embed()
-        
+
         await ctx.send(f"Added {player.mention} to slot {slot_num} in game '{game.game_name}'")
 
 
@@ -387,52 +387,52 @@ class GameManager(commands.Cog):
         # Get the game from the current channel or by name
         game_id = ctx.channel.id
         game = games.get(game_id)
-        
+
         if not game:
             if not game_name:
                 return await ctx.send("No active game in this channel. Please specify a game name.")
-            
+
             # Try to find the game by name in any channel
             for gid, g in games.items():
                 if g.game_name.lower() == game_name.lower():
                     game = g
                     game_id = gid
                     break
-            
+
             if not game:
                 return await ctx.send(f"No game found with name '{game_name}'")
-        
+
         # Custom permission check: Admin OR Host
         is_admin = ctx.author.guild_permissions.administrator
         is_host = str(ctx.author.id) == str(game.host_id)
-        
+
         if not (is_admin or is_host):
             return await ctx.send("You must be an administrator or the game host to use this command.")
-        
+
         # Check if slot number is valid
         if not 1 <= slot_num <= game.max_slots:
             return await ctx.send(f"Invalid slot number. Please choose between 1 and {game.max_slots}")
-        
+
         # Check if slot has a player
         slot_key = str(slot_num)
         if not game.slots[slot_key]["player"]:
             return await ctx.send(f"Slot {slot_num} is already empty")
-        
+
         # Get player mention before removing
         player_id = game.slots[slot_key]["player"]
         player_mention = f"<@{player_id}>"
-        
+
         # Remove player and sponsor from slot
         game.slots[slot_key]["player"] = None
         game.slots[slot_key]["sponsor"] = None
-        
+
         # Update the game embed
         channel = self.bot.get_channel(game_id)
         if channel:
             message = await channel.fetch_message(game.message_id)
             view = GameView(game_id, self.bot)
             await view.update_embed()
-        
+
         await ctx.send(f"Removed {player_mention} from slot {slot_num} in game '{game.game_name}'")
 
 async def assign_role(guild, member, role_name):
@@ -449,7 +449,3 @@ async def remove_role(guild, member, role_name):
     role = get(guild.roles, name=role_name)
     if role and role in member.roles:
         await member.remove_roles(role)
-
-
-async def setup(bot):
-    await bot.add_cog(GameManager(bot))

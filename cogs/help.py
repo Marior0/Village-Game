@@ -5,7 +5,7 @@ from discord.ext import commands
 class HelpCommand(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-    
+
     @commands.command()
     async def ghelp(self, ctx):
         """Show available commands"""
@@ -14,19 +14,19 @@ class HelpCommand(commands.Cog):
             description="A bot for tracking user locations and managing games",
             color=0x7289da
         )
-        
+
         embed.add_field(
             name="Admin Commands",
-            value=( 
+            value=(
                 "`.setloc @user <location>`: Set a user's location (Admin only)\n"
                 "`.remloc @user`: Remove a user's location (Admin only)\n"
             ),
             inline=False
         )
-        
+
         embed.add_field(
             name="User Commands",
-            value=( 
+            value=(
                 "`.locations`: Show all user locations grouped by continent and country\n"
                 "`.mapp`: Generate interactive map of user locations\n"
                 "`.mapheat`: Generate heatmap of user locations\n"
@@ -45,7 +45,7 @@ class HelpCommand(commands.Cog):
             ),
             inline=False
         )
-        
+
         embed.add_field(
             name="Aux Battle Commands",
             value=(
@@ -58,7 +58,7 @@ class HelpCommand(commands.Cog):
         )
 
         await ctx.send(embed=embed)
-    
+
     @commands.command(name='help_aux')
     async def help_aux(self, ctx):
         """Display help information for the Aux Battle commands"""
@@ -67,7 +67,7 @@ class HelpCommand(commands.Cog):
             description="A music tournament where players submit songs that match an image, and others vote for the best match.",
             color=discord.Color.blue()
         )
-        
+
         # Player Commands
         player_commands = [
             "`.auxbattle signup` - Join the aux battle tournament",
@@ -76,7 +76,7 @@ class HelpCommand(commands.Cog):
             "`.auxbattle bracket` - View the current tournament bracket"
         ]
         embed.add_field(name="Player Commands", value="\n".join(player_commands), inline=False)
-        
+
         # Admin Commands
         admin_commands = [
             "`.auxbattle opensignup` - Open registrations for a new tournament",
@@ -86,7 +86,7 @@ class HelpCommand(commands.Cog):
             "`.auxbattle reset` - Reset the entire tournament"
         ]
         embed.add_field(name="Admin Commands", value="\n".join(admin_commands), inline=False)
-        
+
         # How to Play
         how_to_play = [
             "1. Sign up using `.auxbattle signup`",
@@ -98,8 +98,5 @@ class HelpCommand(commands.Cog):
             "7. Last player standing wins!"
         ]
         embed.add_field(name="How to Play", value="\n".join(how_to_play), inline=False)
-        
-        await ctx.send(embed=embed)
 
-async def setup(bot):
-    await bot.add_cog(HelpCommand(bot))
+        await ctx.send(embed=embed)

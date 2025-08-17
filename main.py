@@ -23,6 +23,10 @@ from cogs.utility_cog import Utility
 from cogs.other_cog import Other
 from cogs.tracker_cog import MessageTracker
 from cogs.privatecommands_cog import Privatecommands
+from cogs.location_manager import LocationManager
+from cogs.game_manager import GameManager
+from cogs.help import HelpCommand
+from cogs.aux_battle import AuxBattle
 
 TOKEN = os.getenv('TOKEN')
 
@@ -34,25 +38,6 @@ init_deadlist_db()
 
 
 # bot.remove_command("help") -- commenting for now
-
-async def load_extensions():
-#     """
-#     #Load all extensions/cogs
-#     """
-#     # Load specific cogsS
-    extensions = [
-        "cogs.location_manager",
-        "cogs.game_manager",
-        "cogs.help",
-        "cogs.aux_battle"
-        ]
-    
-    for extension in extensions:
-        try:
-            await bot.load_extension(extension)
-            print(f"Loaded extension: {extension}")
-        except Exception as e:
-            print(f"Failed to load extension {extension}: {e}")
 
 @bot.event
 async def on_ready():
@@ -69,10 +54,8 @@ async def on_ready():
     print('Server in cui si trova il bot:')
     for guild in bot.guilds:
         print(f'- {guild.name}')
-    
-    # Load all extensions
-    await load_extensions()
-    print("ReMap extensions loaded")
+
+    print("Cogs loaded")
 
 @bot.event
 async def on_guild_join(guild):
@@ -84,7 +67,7 @@ async def on_guild_join(guild):
         embedw = discord.Embed(title="Hello there👋! And thanks for adding Village Game!", color=0xff3fb9)
         embedw.add_field(name="My default prefix is:", value="`.`\nIt can be changed by an admin by using the `.prefix` command👾", inline=False)
         embedw.add_field(name="Commands:", value="Get started with `.help` command, it will send you all commands of the bot!🤖\nThen use the `.help {category}` command to go further into commands🏳️", inline=False)
-        embedw.set_thumbnail(url="https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdHRscTV0cG1oejNtaXRhcjRwY3g5OXlmc281NmJhejJlMTBydDNwdCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/yoJC2mx6HwjayMefeg/giphy.gif")   
+        embedw.set_thumbnail(url="https://media1.giphy.com/media/v1.Y2lkPTc5MGI3NjExdHRscTV0cG1oejNtaXRhcjRwY3g5OXlmc281NmJhejJlMTBydDNwdCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/yoJC2mx6HwjayMefeg/giphy.gif")
         await welcome_channel.send(embed=embedw)
     if not os.path.exists(guild_data_file):
         with open(guild_data_file, "w") as f:
@@ -361,7 +344,7 @@ async def send_first_embed(message, guild_data):
     try:
         def check(m):
             return (
-                m.channel == message.channel 
+                m.channel == message.channel
                 and m.reference and m.reference.message_id == bot_message.id
             )
         user_response = await bot.wait_for("message", check=check, timeout=300)
@@ -381,7 +364,7 @@ async def send_second_embed(message, guild_data, channel, user_response1, author
         try:
             def check(m):
                 return (
-                    m.channel == message.channel 
+                    m.channel == message.channel
                     and m.reference and m.reference.message_id == bot_message.id
                     )
             user_response2 = await bot.wait_for("message", check=check, timeout=300)
@@ -430,7 +413,7 @@ async def whisper(message, guild_data, mentioned_user_id, user_response1, author
 #fireworks_gifs = ['https://tenor.com/view/fireworks-gif-13143174', 'https://tenor.com/view/fireworks-explosions-lights-gif-17712639', 'https://tenor.com/view/fireworks-firework-night-aesthetic-anime-gif-19222229', 'https://tenor.com/view/firework-2020-2021-2019-fireworks-gif-19768402', 'https://tenor.com/view/firework-gif-21770535', 'https://tenor.com/view/pyroworks-fireworks-mania-firework-happy-new-year-new-year-gif-4556811341928768447', 'https://tenor.com/view/firework-anime-gif-24295480', 'https://tenor.com/view/firework-feuerwerk-s1nnr3-s1nn3rv3-pyroworks-gif-20635964', 'https://tenor.com/view/sono-bisque-doll-wa-koi-wo-suru-fireworks-anime-my-dress-up-darling-festival-gif-25800144']
 fireworks_gifs = ['https://tenor.com/view/lanterns-flying-lantern-chinese-lantern-gif-9054613', 'https://tenor.com/view/lanterns-lights-peace-gif-15906930', 'https://tenor.com/view/lantern-lights-ceremony-lanterns-magic-giant-gif-14420747', 'https://tenor.com/view/lanterns-ceremony-lights-memorial-cp-vy0i2xp-uc-gif-14420759', 'https://tenor.com/view/maga-communist-chinese-lanterns-gif-26663664', 'https://tenor.com/view/tangled-tangled-movie-lanterns-tangled-lanterns-i-see-the-light-gif-12379369862241479266']
 
-async def fireworks(message, guild_data):   
+async def fireworks(message, guild_data):
     alive_role = discord.utils.get(message.guild.roles, name=guild_data["alive_role_name"])
     sponsor_role = discord.utils.get(message.guild.roles, name=guild_data["sponsor_role_name"])
     announcements_channel = discord.utils.get(message.guild.channels, name=guild_data["announcements_channel_name"])
@@ -463,6 +446,10 @@ async def startcog():
     await bot.add_cog(Other(bot))
     await bot.add_cog(Privatecommands(bot))
     await bot.add_cog(MessageTracker(bot))
+    await bot.add_cog(LocationManager(bot))
+    await bot.add_cog(GameManager(bot))
+    await bot.add_cog(HelpCommand(bot))
+    await bot.add_cog(AuxBattle(bot))
 
 asyncio.run(startcog())
 

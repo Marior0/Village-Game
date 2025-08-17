@@ -13,7 +13,7 @@ class LocationManager(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.geolocator = Nominatim(user_agent=GEOCODER_USER_AGENT)
-    
+
     def get_continent(self, country_name):
         try:
             country_code = pc.country_name_to_country_alpha2(country_name)
@@ -22,7 +22,7 @@ class LocationManager(commands.Cog):
             )
         except:
             return "Unknown"
-    
+
     @commands.command()
     @commands.has_permissions(administrator=True)
     async def setloc(self, ctx, member: discord.Member, *, location):
@@ -32,10 +32,10 @@ class LocationManager(commands.Cog):
             if not loc:
                 await ctx.send("Location not found!")
                 return
-                
+
             address = loc.raw.get('address', {})
             data = load_json(LOCATIONS_FILE)
-            
+
             data[str(member.id)] = {
                 "username": member.display_name,
                 "city": address.get('city', address.get('town', location)),
@@ -48,7 +48,7 @@ class LocationManager(commands.Cog):
             await ctx.send(f"📍 Location set for {member.display_name}!")
         except GeocoderUnavailable:
             await ctx.send("Geocoding service unavailable. Try again later.")
-    
+
     @commands.command()
     @commands.has_permissions(administrator=True)
     async def remloc(self, ctx, member: discord.Member):
@@ -60,7 +60,7 @@ class LocationManager(commands.Cog):
             await ctx.send(f"❌ Location removed for {member.display_name}!")
         else:
             await ctx.send(f"⚠️ No location found for {member.display_name}.")
-    
+
     @commands.command()
     async def locations(self, ctx):
         """Show all locations grouped by continent and country"""
@@ -78,37 +78,37 @@ class LocationManager(commands.Cog):
                 "city": loc['city'],
                 "country": loc['country']
             }
-            
+
             # Initialize continent if not exists
             continent_map.setdefault(loc['continent'], {})
-            
+
             # Initialize country if not exists
             country = loc['country']
             continent_map[loc['continent']].setdefault(country, {})
-            
+
             # Initialize city if not exists
             city = loc['city']
             continent_map[loc['continent']][country].setdefault(city, [])
-            
+
             # Add user to city
             continent_map[loc['continent']][country][city].append(entry)
 
         # Build embed
         embed = discord.Embed(title="User Locations", color=0x00ff00)
-        
+
         for continent, countries in continent_map.items():
             continent_text = []
-            
+
             for country, cities in countries.items():
                 country_text = []
-                
+
                 for city, users in cities.items():
                     user_list = ", ".join([u['mention'] for u in users])  # Use mention for clickable profiles
                     country_text.append(f"**{city}**: {user_list}")
-                
+
                 country_entry = f"\n🌐 **{country}**\n" + "\n".join(country_text)
                 continent_text.append(country_entry)
-            
+
             # Add a blank line after the continent's details
             embed.add_field(
                 name=f"🌏 {continent}\u200b",
@@ -117,7 +117,7 @@ class LocationManager(commands.Cog):
             )
 
         await ctx.send(embed=embed)
-    
+
     @commands.command()
     async def mapp(self, ctx):
         """Generate interactive OpenStreetMap"""
@@ -133,16 +133,16 @@ class LocationManager(commands.Cog):
                 data[user_id]['username'] = user.display_name
             except:
                 data[user_id]['username'] = "Unknown User"
-        
+
         # Create map and convert to bytes
         m = create_location_map(data)
         map_buffer = map_to_bytes(m)
-        
+
         await ctx.send(
             content="**User Locations Map**\nDownload and open in browser:",
             file=discord.File(map_buffer, filename="user_map.html")
         )
-    
+
     @commands.command()
     async def mapheat(self, ctx):
         """Generate a heatmap of user locations"""
@@ -160,7 +160,7 @@ class LocationManager(commands.Cog):
             content="**User Locations Heatmap**\nDownload and open in browser:",
             file=discord.File(map_buffer, filename="heatmap.html")
         )
-    
+
     @commands.command()
     async def mysetloc(self, ctx, *, location):
         """Set your own location"""
@@ -186,7 +186,7 @@ class LocationManager(commands.Cog):
             await ctx.send(f"📍 Your location has been set to {data[user_id]['city']}, {data[user_id]['country']}!")
         except GeocoderUnavailable:
             await ctx.send("Geocoding service unavailable. Try again later.")
-    
+
     @commands.command()
     async def myremoveloc(self, ctx):
         """Remove your own location"""
@@ -199,6 +199,3 @@ class LocationManager(commands.Cog):
             await ctx.send("📍 Your location has been removed.")
         else:
             await ctx.send("You don't have a location set.")
-
-async def setup(bot):
-    await bot.add_cog(LocationManager(bot))

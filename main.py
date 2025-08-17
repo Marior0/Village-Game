@@ -95,19 +95,67 @@ async def on_guild_join(guild):
 
 @bot.event
 async def on_guild_remove(guild):
+    """
+    Handles the event when the bot is removed from a guild.
+    This function deletes all data associated with the guild from the bot's databases and files.
+    """
     bidet = bot.get_user(450772749829537793)
     await bidet.send(f'Bot left a server: {guild.name}')
+
     guild_id = guild.id
-    conn = sqlite3.connect(invites_db_path)
-    c = conn.cursor()
-    c.execute('DELETE FROM invites WHERE guild_id = ?', (guild_id,))
-    conn.commit()
-    conn.close()
-    conn2 = sqlite3.connect(deadlist_db_path)
-    c2 = conn2.cursor()
-    c2.execute('DELETE FROM deadlist WHERE server = ?', (guild_id,))
-    conn2.commit()
-    conn2.close()
+    guild_id_str = str(guild.id)
+    guild_name_formatted = guild.name.replace(' ', '_')
+
+    # --- Delete from invites.db and deadlist.db (existing logic) ---
+    conn_invites = sqlite3.connect(invites_db_path)
+    c_invites = conn_invites.cursor()
+    c_invites.execute('DELETE FROM invites WHERE guild_id = ?', (guild_id,))
+    conn_invites.commit()
+    conn_invites.close()
+
+    conn_deadlist = sqlite3.connect(deadlist_db_path)
+    c_deadlist = conn_deadlist.cursor()
+    c_deadlist.execute('DELETE FROM deadlist WHERE server = ?', (guild_id,))
+    conn_deadlist.commit()
+    conn_deadlist.close()
+
+    # --- Clear data from presets.db ---
+    presets_cog = bot.get_cog('Presets')
+    if presets_cog:
+        await presets_cog._remove_all_for_guild(guild_id_str)
+
+    # --- Clear data from nominations.db ---
+    nominations_cog = bot.get_cog('Nominations')
+    if nominations_cog:
+        # Clear votes from any channel that was in the guild.
+        channel_ids_in_guild = [c.id for c in guild.channels]
+        if channel_ids_in_guild:
+            await nominations_cog.conn.execute(f"DELETE FROM votes WHERE channel_id IN ({','.join('?' for _ in channel_ids_in_guild)})", tuple(channel_ids_in_guild))
+
+        # Clear tokens for the guild.
+        await nominations_cog.conn.execute("DELETE FROM tokens WHERE guild_id = ?", (guild_id,))
+
+        await nominations_cog.conn.commit()
+
+    # --- Clear data from target_channels.json ---
+    target_channels_file = 'db/target_channels.json'
+    if os.path.exists(target_channels_file):
+        with open(target_channels_file, 'r+') as f:
+            try:
+                target_channels = json.load(f)
+                if guild_id_str in target_channels:
+                    del target_channels[guild_id_str]
+                    f.seek(0)
+                    json.dump(target_channels, f, indent=4)
+                    f.truncate()
+            except json.JSONDecodeError:
+                # File is empty or corrupted, nothing to do
+                pass
+
+    # --- Delete the guild-specific JSON data file ---
+    guild_data_file = f"db/{guild_name_formatted}.json"
+    if os.path.exists(guild_data_file):
+        os.remove(guild_data_file)
 
 @bot.event
 async def on_command_error(ctx, error):

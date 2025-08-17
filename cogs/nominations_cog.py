@@ -26,8 +26,10 @@ class Nominations(commands.Cog):
         ''')
         await self.conn.execute('''
             CREATE TABLE IF NOT EXISTS tokens (
-                user_id INTEGER PRIMARY KEY,
-                balance INTEGER DEFAULT 0
+                user_id INTEGER,
+                guild_id INTEGER,
+                balance INTEGER DEFAULT 0,
+                PRIMARY KEY (user_id, guild_id)
             )
         ''')
         await self.conn.commit()
@@ -35,13 +37,13 @@ class Nominations(commands.Cog):
     async def cog_unload(self):
         await self.conn.close()
 
-    async def update_tokens(self, user_id: int, amount: int):
-        await self.conn.execute('INSERT OR IGNORE INTO tokens (user_id) VALUES (?)', (user_id,))
-        await self.conn.execute('UPDATE tokens SET balance = balance + ? WHERE user_id = ?', (amount, user_id))
+    async def update_tokens(self, user_id: int, guild_id: int, amount: int):
+        await self.conn.execute('INSERT OR IGNORE INTO tokens (user_id, guild_id, balance) VALUES (?, ?, 0)', (user_id, guild_id))
+        await self.conn.execute('UPDATE tokens SET balance = balance + ? WHERE user_id = ? AND guild_id = ?', (amount, user_id, guild_id))
         await self.conn.commit()
 
-    async def get_tokens(self, user_id: int):
-        async with self.conn.execute('SELECT balance FROM tokens WHERE user_id = ?', (user_id,)) as cursor:
+    async def get_tokens(self, user_id: int, guild_id: int):
+        async with self.conn.execute('SELECT balance FROM tokens WHERE user_id = ? AND guild_id = ?', (user_id, guild_id)) as cursor:
             row = await cursor.fetchone()
             return row[0] if row else 0
 
@@ -63,7 +65,7 @@ class Nominations(commands.Cog):
             members = [member]
             mention_text = member.mention
         for member in members:
-            await self.update_tokens(member.id, quantity)
+            await self.update_tokens(member.id, ctx.guild.id, quantity)
         await ctx.send(f"Added {quantity} tokens to {mention_text}")
 
     @commands.command()
@@ -84,9 +86,9 @@ class Nominations(commands.Cog):
             members = [member]
             mention_text = member.mention
         for member in members:
-            current_balance = await self.get_tokens(member.id)
+            current_balance = await self.get_tokens(member.id, ctx.guild.id)
             if current_balance >= quantity:
-                await self.update_tokens(member.id, -quantity)
+                await self.update_tokens(member.id, ctx.guild.id, -quantity)
             else:
                 await ctx.send(f"{member.mention} does not have enough tokens to remove.")
         await ctx.send(f"Removed {quantity} tokens from {mention_text}")
@@ -103,7 +105,7 @@ class Nominations(commands.Cog):
         if ctx.author.guild_permissions.administrator:
             for member in channel.members:
                 if alive_role in member.roles:
-                    bal = await self.get_tokens(member.id)
+                    bal = await self.get_tokens(member.id, ctx.guild.id)
                     balance.append(f"{member.mention}: {bal} tokens")
         else:
             category = discord.utils.get(ctx.guild.categories, name=guild_data["rc_category_name"])
@@ -113,7 +115,7 @@ class Nominations(commands.Cog):
                     return
                 for member in channel.members:
                     if alive_role in member.roles:
-                        bal = await self.get_tokens(member.id)
+                        bal = await self.get_tokens(member.id, ctx.guild.id)
                         balance.append(f"{member.mention}: {bal} tokens")
             else:
                 await ctx.send("You can only check your tokens balance in your RoleChat")
@@ -129,10 +131,10 @@ class Nominations(commands.Cog):
             for member in ctx.channel.members:
                 if alive_role in member.roles:
                     messager = member
-            current_balance = await self.get_tokens(messager.id)
+            current_balance = await self.get_tokens(messager.id, ctx.guild.id)
             if current_balance < 1:
                 return await ctx.send("Not enough tokens to intervene.")
-            await self.update_tokens(messager.id, -1)
+            await self.update_tokens(messager.id, ctx.guild.id, -1)
             await nomination_channel.set_permissions(messager, send_messages=True)
             await nomination_channel.send(f"{messager.mention} paid one token to intervene in this nomination.")
         else:
@@ -141,10 +143,10 @@ class Nominations(commands.Cog):
                 for member in ctx.channel.members:
                     if alive_role in member.roles:
                         messager = member
-                current_balance = await self.get_tokens(messager.id)
+                current_balance = await self.get_tokens(messager.id, ctx.guild.id)
                 if current_balance < 1:
                     return await ctx.send("Not enough tokens to intervene.")
-                await self.update_tokens(messager.id, -1)
+                await self.update_tokens(messager.id, ctx.guild.id, -1)
                 await nomination_channel.set_permissions(messager, send_messages=True)
                 await nomination_channel.send(f"{messager.mention} paid one token to intervene in this nomination.")
             else:
@@ -167,7 +169,7 @@ class Nominations(commands.Cog):
                     accuser = member
             if not accuser:
                 return await ctx.send("No alive player found in the accuser RoleChannel.")
-            current_balance = await self.get_tokens(accuser.id)
+            current_balance = await self.get_tokens(accuser.id, ctx.guild.id)
             if current_balance < 2:
                 return await ctx.send("Not enough tokens to accuse.")
             category = discord.utils.get(ctx.guild.categories, name=guild_data["nomination_category_name"])
@@ -191,7 +193,7 @@ class Nominations(commands.Cog):
                 f"Yes means you're voting guilty\n"
                 f"No means you're voting not guilty"
             )
-            await self.update_tokens(accuser.id, -2)
+            await self.update_tokens(accuser.id, ctx.guild.id, -2)
         else:
             rc_category = discord.utils.get(ctx.guild.categories, name=guild_data["rc_category_name"])
             if ctx.channel in rc_category.channels:
@@ -205,7 +207,7 @@ class Nominations(commands.Cog):
                         return await ctx.send("No alive player found in the accuser RoleChannel.")
                     if accuser == accused:
                         return await ctx.send("You can't nominate yourself")
-                    current_balance = await self.get_tokens(accuser.id)
+                    current_balance = await self.get_tokens(accuser.id, ctx.guild.id)
                     if current_balance < 2:
                         return await ctx.send("Not enough tokens to accuse.")
                     category = discord.utils.get(ctx.guild.categories, name=guild_data["nomination_category_name"])
@@ -229,7 +231,7 @@ class Nominations(commands.Cog):
                         f"Yes means you're voting guilty\n"
                         f"No means you're voting not guilty"
                     )
-                    await self.update_tokens(accuser.id, -2)
+                    await self.update_tokens(accuser.id, ctx.guild.id, -2)
                 else:
                     await ctx.send("You can only accuse in your RoleChannel")
             else:
